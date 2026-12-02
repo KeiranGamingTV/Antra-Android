@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Antra" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/antra_blue</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="android:windowBackground">@color/antra_dark</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.Antra.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/antra_dark</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_antra_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.Antra</item>
+    </style>
+</resources>
