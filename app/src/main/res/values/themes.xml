@@ -9,7 +9,7 @@
     </style>
 
     <style name="Theme.Antra.Splash" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/antra_dark</item>
+        <item name="windowSplashScreenBackground">@color/antra_logo_bg</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_antra_splash</item>
         <item name="postSplashScreenTheme">@style/Theme.Antra</item>
     </style>
