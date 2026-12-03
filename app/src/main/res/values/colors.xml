@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="antra_dark">#FF16151C</color>
+    <color name="antra_logo_bg">#FF0A0A10</color>
     <color name="antra_blue">#FF2F6BFF</color>
     <color name="white">#FFFFFFFF</color>
 </resources>
