@@ -5,17 +5,15 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#2F6BFF"
-        android:pathData="M54,54 m-34,0 a34,34 0 1,1 68,0 a34,34 0 1,1 -68,0" />
+        android:fillColor="#22D3EE"
+        android:pathData="M54,21.77 L65.08,44.62 L42.92,44.62 Z" />
     <path
-        android:pathData="M43,70 L54,38 L65,70"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="5"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:fillColor="#EEF0F6"
+        android:pathData="M41.49,47.56 L49.1,47.56 L42.27,61.62 L34.65,61.62 Z" />
     <path
-        android:pathData="M47,60 L61,60"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="5"
-        android:strokeLineCap="round" />
+        android:fillColor="#EEF0F6"
+        android:pathData="M66.51,47.56 L58.9,47.56 L65.73,61.62 L73.35,61.62 Z" />
+    <path
+        android:fillColor="#EEF0F6"
+        android:pathData="M25.78 74.71L27.89 74.71L28.59 72.55L31.89 72.55L32.61 74.71L34.73 74.71L31.47 65.39L28.97 65.39ZM29.06 71.05L29.33 70.21C29.61 69.28 29.89 68.17 30.2 66.89C30.52 68.16 30.82 69.26 31.12 70.21L31.4 71.05ZM38.68 74.71L40.63 74.71L40.63 70.43C40.63 69.88 40.58 68.88 40.51 67.75C41.08 68.91 41.43 69.59 41.95 70.43L44.62 74.71L46.76 74.71L46.76 65.39L44.81 65.39L44.81 69.86C44.81 70.48 44.86 71.48 44.92 72.39C44.52 71.42 44.12 70.71 43.75 70.11L40.81 65.39L38.68 65.39ZM50.87 66.97L53.72 66.97L53.72 74.71L55.64 74.71L55.64 66.97L58.48 66.97L58.48 65.39L50.87 65.39ZM62.59 74.71L64.5 74.71L64.5 71.38L66 71.38L67.78 74.71L69.89 74.71L67.91 71.08C68.97 70.62 69.56 69.7 69.56 68.43C69.56 66.59 68.35 65.39 66.23 65.39L62.59 65.39ZM64.5 69.84L64.5 66.97L65.87 66.97C67.04 66.97 67.59 67.49 67.59 68.43C67.59 69.36 67.04 69.84 65.88 69.84ZM73.27 74.71L75.38 74.71L76.07 72.55L79.38 72.55L80.1 74.71L82.22 74.71L78.95 65.39L76.45 65.39ZM76.54 71.05L76.81 70.21C77.09 69.28 77.37 68.17 77.68 66.89C78.01 68.16 78.3 69.26 78.6 70.21L78.88 71.05Z" />
 </vector>
