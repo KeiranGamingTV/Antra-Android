@@ -15,6 +15,7 @@ import java.io.IOException
 import java.io.OutputStream
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import android.webkit.URLUtil
 
 class FileSaver(private val context: Context) {
 
@@ -121,16 +122,26 @@ class BlobBridge(
 ) {
 
     private val sessions = ConcurrentHashMap<String, FileSaver.Target>()
+    private val hints = ConcurrentHashMap<String, String>()
 
     val isBusy: Boolean
         get() = sessions.isNotEmpty()
 
+    fun takeHint(url: String): String? = hints.remove(url)
+
+    @JavascriptInterface
+    fun hint(url: String, name: String) {
+        if (name.isNotBlank()) hints[url] = name
+    }
+
     @JavascriptInterface
     fun begin(name: String, mime: String): String {
         return try {
-            val target = saver.open(name, mime)
+            val finalName = if (name.contains('.')) name else URLUtil.guessFileName("", null, mime)
+            val target = saver.open(finalName, mime)
             val id = UUID.randomUUID().toString()
             sessions[id] = target
+            notify("Downloading ${target.name}")
             id
         } catch (e: Exception) {
             notify("Download failed")
