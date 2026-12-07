@@ -34,6 +34,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import org.json.JSONObject
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 
 class MainActivity : AppCompatActivity() {
 
@@ -48,6 +50,9 @@ class MainActivity : AppCompatActivity() {
     private var hadError = false
     private var failedUrl: String? = null
     private var pendingAction: (() -> Unit)? = null
+    private val hookScript by lazy {
+        resources.openRawResource(R.raw.antra_hook).bufferedReader().use { it.readText() }
+    }
 
     private val storagePermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -126,6 +131,10 @@ class MainActivity : AppCompatActivity() {
         webView.setBackgroundColor(DEFAULT_BAR_COLOR)
         webView.addJavascriptInterface(bridge, "AntraBridge")
 
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(webView, hookScript, setOf("https://antra.hoshi.cfd"))
+        }
+
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(webView, true)
@@ -144,6 +153,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 hadError = false
+                view.evaluateJavascript(hookScript, null)
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
@@ -187,7 +197,9 @@ class MainActivity : AppCompatActivity() {
 
         webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             val mime = mimeType.orEmpty()
-            val name = FileSaver.cleanName(URLUtil.guessFileName(url, contentDisposition, mime))
+            val name = FileSaver.cleanName(
+                bridge.takeHint(url) ?: URLUtil.guessFileName(url, contentDisposition, mime)
+            )
             withStoragePermission {
                 when {
                     url.startsWith("blob:") -> downloadBlob(url, name, mime)
@@ -231,31 +243,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun downloadBlob(url: String, name: String, mime: String) {
-        val js = """
-            (async function() {
-              const b = AntraBridge;
-              let id = '';
-              try {
-                const blob = await (await fetch(${JSONObject.quote(url)})).blob();
-                id = b.begin(${JSONObject.quote(name)}, blob.type || ${JSONObject.quote(mime)});
-                if (!id) return;
-                const size = 3 * 1024 * 1024;
-                for (let o = 0; o < blob.size; o += size) {
-                  const buf = new Uint8Array(await blob.slice(o, o + size).arrayBuffer());
-                  let bin = '';
-                  for (let i = 0; i < buf.length; i += 32768) {
-                    bin += String.fromCharCode.apply(null, buf.subarray(i, i + 32768));
-                  }
-                  b.chunk(id, btoa(bin));
-                }
-                b.finish(id);
-              } catch (e) {
-                b.fail(id, String(e));
-              }
-            })();
-        """.trimIndent()
-        webView.evaluateJavascript(js, null)
-        toast("Downloading $name")
+        val call = "window.__antraDownloadUrl(" +
+            "${JSONObject.quote(url)}, ${JSONObject.quote(name)}, ${JSONObject.quote(mime)});"
+        webView.evaluateJavascript(hookScript + "\n" + call, null)
     }
 
     private fun withStoragePermission(action: () -> Unit) {
