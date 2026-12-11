@@ -9,18 +9,19 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
 import android.webkit.JavascriptInterface
+import android.webkit.URLUtil
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import android.webkit.URLUtil
 
 class FileSaver(private val context: Context) {
 
     class Target(
         val name: String,
+        val mime: String,
         val stream: OutputStream,
         val uri: Uri?,
         val file: File?
@@ -41,13 +42,13 @@ class FileSaver(private val context: Context) {
                 ?: throw IOException("Cannot create file")
             val stream = context.contentResolver.openOutputStream(uri)
                 ?: throw IOException("Cannot open file")
-            return Target(safeName, stream, uri, null)
+            return Target(safeName, safeMime, stream, uri, null)
         }
 
         val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), FOLDER)
         if (!dir.exists() && !dir.mkdirs()) throw IOException("Cannot create folder")
         val file = uniqueFile(dir, safeName)
-        return Target(file.name, FileOutputStream(file), null, file)
+        return Target(file.name, safeMime, FileOutputStream(file), null, file)
     }
 
     fun finish(target: Target) {
@@ -71,7 +72,7 @@ class FileSaver(private val context: Context) {
         target.file?.delete()
     }
 
-    fun saveDataUrl(dataUrl: String, name: String): String {
+    fun saveDataUrl(dataUrl: String, name: String): Target {
         val comma = dataUrl.indexOf(',')
         if (comma < 0) throw IOException("Invalid data URL")
         val meta = dataUrl.substring(5, comma)
@@ -90,7 +91,7 @@ class FileSaver(private val context: Context) {
             abort(target)
             throw e
         }
-        return target.name
+        return target
     }
 
     private fun uniqueFile(dir: File, name: String): File {
@@ -118,10 +119,18 @@ class FileSaver(private val context: Context) {
 
 class BlobBridge(
     private val saver: FileSaver,
-    private val notify: (String) -> Unit
+    private val notifier: DownloadNotifier
 ) {
 
-    private val sessions = ConcurrentHashMap<String, FileSaver.Target>()
+    private class Session(
+        val target: FileSaver.Target,
+        val notificationId: Int,
+        val total: Long
+    ) {
+        var written = 0L
+    }
+
+    private val sessions = ConcurrentHashMap<String, Session>()
     private val hints = ConcurrentHashMap<String, String>()
 
     val isBusy: Boolean
@@ -135,47 +144,67 @@ class BlobBridge(
     }
 
     @JavascriptInterface
-    fun begin(name: String, mime: String): String {
+    fun begin(name: String, mime: String, total: Double): String {
         return try {
             val finalName = if (name.contains('.')) name else URLUtil.guessFileName("", null, mime)
             val target = saver.open(finalName, mime)
             val id = UUID.randomUUID().toString()
-            sessions[id] = target
-            notify("Downloading ${target.name}")
+            val session = Session(target, notifier.newId(), total.toLong())
+            sessions[id] = session
+            notifier.show(
+                session.notificationId,
+                notifier.buildProgress(target.name, 0, session.total, 0, null)
+            )
             id
         } catch (e: Exception) {
-            notify("Download failed")
+            notifier.failed(notifier.newId(), name.ifEmpty { null })
             ""
         }
     }
 
     @JavascriptInterface
     fun chunk(id: String, base64: String) {
-        val target = sessions[id] ?: return
+        val session = sessions[id] ?: return
         try {
-            target.stream.write(Base64.decode(base64, Base64.DEFAULT))
+            val bytes = Base64.decode(base64, Base64.DEFAULT)
+            session.target.stream.write(bytes)
+            session.written += bytes.size
+            notifier.show(
+                session.notificationId,
+                notifier.buildProgress(session.target.name, session.written, session.total, 0, null)
+            )
         } catch (e: Exception) {
             sessions.remove(id)
-            saver.abort(target)
-            notify("Download failed")
+            saver.abort(session.target)
+            notifier.failed(session.notificationId, session.target.name)
         }
     }
 
     @JavascriptInterface
     fun finish(id: String) {
-        val target = sessions.remove(id) ?: return
+        val session = sessions.remove(id) ?: return
         try {
-            saver.finish(target)
-            notify("Saved to Downloads/${FileSaver.FOLDER}: ${target.name}")
+            saver.finish(session.target)
+            notifier.complete(
+                session.notificationId,
+                session.target.name,
+                session.target.uri,
+                session.target.mime
+            )
         } catch (e: Exception) {
-            saver.abort(target)
-            notify("Download failed")
+            saver.abort(session.target)
+            notifier.failed(session.notificationId, session.target.name)
         }
     }
 
     @JavascriptInterface
     fun fail(id: String, message: String) {
-        sessions.remove(id)?.let { saver.abort(it) }
-        notify("Download failed")
+        val session = sessions.remove(id)
+        if (session != null) {
+            saver.abort(session.target)
+            notifier.failed(session.notificationId, session.target.name)
+        } else {
+            notifier.failed(notifier.newId(), null)
+        }
     }
 }

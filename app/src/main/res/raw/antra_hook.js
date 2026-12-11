@@ -27,7 +27,7 @@
   }
 
   async function save(blob, name, mime) {
-    var id = bridge.begin(name || '', blob.type || mime || '');
+    var id = bridge.begin(name || '', blob.type || mime || '', blob.size);
     if (!id) return;
     try {
       var size = 3 * 1024 * 1024;

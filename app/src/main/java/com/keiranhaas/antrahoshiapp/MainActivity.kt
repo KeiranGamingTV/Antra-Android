@@ -46,6 +46,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var offlineView: View
     private lateinit var saver: FileSaver
     private lateinit var bridge: BlobBridge
+    private lateinit var notifier: DownloadNotifier
 
     private var hadError = false
     private var failedUrl: String? = null
@@ -61,6 +62,10 @@ class MainActivity : AppCompatActivity() {
         pendingAction = null
         if (granted) action?.invoke() else toast(getString(R.string.storage_denied))
     }
+
+    private val notificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -89,7 +94,8 @@ class MainActivity : AppCompatActivity() {
         applyBarColor(DEFAULT_BAR_COLOR)
 
         saver = FileSaver(this)
-        bridge = BlobBridge(saver) { toast(it) }
+        notifier = DownloadNotifier(this)
+        bridge = BlobBridge(saver, notifier)
 
         setupWebView()
 
@@ -196,6 +202,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            requestNotificationPermission()
             val mime = mimeType.orEmpty()
             val name = FileSaver.cleanName(
                 bridge.takeHint(url) ?: URLUtil.guessFileName(url, contentDisposition, mime)
@@ -212,22 +219,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun enqueueDownload(url: String, userAgent: String?, mime: String, name: String) {
         try {
-            val request = DownloadManager.Request(Uri.parse(url)).apply {
-                if (mime.isNotEmpty()) setMimeType(mime)
-                CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
-                if (!userAgent.isNullOrEmpty()) addRequestHeader("User-Agent", userAgent)
-                webView.url?.let { addRequestHeader("Referer", it) }
-                setTitle(name)
-                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                setDestinationInExternalPublicDir(
-                    Environment.DIRECTORY_DOWNLOADS,
-                    "${FileSaver.FOLDER}/$name"
-                )
-            }
-            getSystemService(DownloadManager::class.java).enqueue(request)
-            toast("Downloading $name")
+            DownloadService.start(
+                this,
+                url,
+                name,
+                mime,
+                userAgent,
+                CookieManager.getInstance().getCookie(url),
+                webView.url
+            )
         } catch (e: Exception) {
-            toast("Download failed")
+            notifier.failed(notifier.newId(), name)
         }
     }
 
@@ -235,9 +237,9 @@ class MainActivity : AppCompatActivity() {
         Thread {
             try {
                 val saved = saver.saveDataUrl(url, name)
-                toast("Saved to Downloads/${FileSaver.FOLDER}: $saved")
+                notifier.complete(notifier.newId(), saved.name, saved.uri, saved.mime)
             } catch (e: Exception) {
-                toast("Download failed")
+                notifier.failed(notifier.newId(), name)
             }
         }.start()
     }
@@ -257,6 +259,15 @@ class MainActivity : AppCompatActivity() {
         } else {
             pendingAction = action
             storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
